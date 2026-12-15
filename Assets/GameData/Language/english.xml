@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Language xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Name>English</Name>
+  <Code>EN</Code>
+  <Font>font_english</Font>
+
+  <Things>
+    <RecordThing>
+      <Key>DeepCoolerPulseTube</Key>
+      <Value>Pulse-Tube Cryocooler</Value>
+      <Description>A helium-charged two-stage cryocooler for gas or liquid pipe networks. It removes heat from the selected cold-side network and rejects both that heat and its electrical input into the selected hot-side sink. Useful roughly between 35 K and 120 K, with a no-load floor near 20 K. Insert a gas canister to charge the sealed helium circuit.</Description>
+    </RecordThing>
+
+    <RecordThing>
+      <Key>DeepCoolerHydrogenColdBox</Key>
+      <Value>Hydrogen Liquefaction Cold Box</Value>
+      <Description>A large industrial helium refrigeration skid intended for hydrogen liquefaction. It provides high heat lift roughly between 15 K and 60 K, with a no-load floor near 10 K. A liquid hot-side loop is required; precooling that loop substantially reduces the power required for deep cooling. Insert a gas canister to charge the sealed helium circuit.</Description>
+    </RecordThing>
+  </Things>
+
+  <Interactables>
+    <Record>
+      <Key>DC_TargetUp</Key>
+      <Value>Target +</Value>
+    </Record>
+    <Record>
+      <Key>DC_TargetDown</Key>
+      <Value>Target -</Value>
+    </Record>
+  </Interactables>
+</Language>

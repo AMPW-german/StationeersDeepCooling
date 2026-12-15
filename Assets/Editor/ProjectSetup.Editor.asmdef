@@ -1,0 +1,19 @@
+{
+    "name": "ProjectSetup.editor",
+    "rootNamespace": "",
+    "references": [
+        "StationeersDeepCooling",
+        "stationeers.modding.exporter"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

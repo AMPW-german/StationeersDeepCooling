@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<ModMetadata xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Name>StationeersDeepCooling</Name>
+  <Author>AMPW</Author>
+  <Version>0.1.0</Version>
+  <Description>Industrial helium cryocoolers and hydrogen liquefaction equipment for deep-cooling gas and liquid networks below 100 K.</Description>
+  <WorkshopHandle>0</WorkshopHandle>
+  <Tags>
+    <Tag>LaunchPad</Tag>
+  </Tags>
+</ModMetadata>

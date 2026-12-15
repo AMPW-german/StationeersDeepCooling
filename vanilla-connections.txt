@@ -1,0 +1,15 @@
+==== StructureAirConditioner ====
+SphereColliderDataConnectionTrigger: pos=(-0.000,0.000,-0.357) fwd=(0.00,-0.00,1.00) facingpos=(0.000,-0.000,0.143)
+SphereColliderPipeConnectionInputTrigger: pos=(-0.308,0.000,0.000) fwd=(1.00,0.00,-0.00) facingpos=(0.192,0.000,0.000)
+SphereColliderPipeConnectionOutputTrigger: pos=(0.816,0.000,0.000) fwd=(-1.00,0.00,-0.00) facingpos=(0.316,0.000,-0.000)
+SphereColliderPipeConnectionWasteTrigger: pos=(0.500,-0.000,0.316) fwd=(0.00,0.00,-1.00) facingpos=(0.500,-0.000,-0.184)
+SphereColliderPowerConnectionTrigger: pos=(0.500,0.000,-0.357) fwd=(0.00,-0.00,1.00) facingpos=(0.500,-0.000,0.143)
+
+==== StructureTankSmall ====
+SphereColliderDataConnectionTrigger: pos=(0.757,-1.000,-0.000) fwd=(-1.00,-0.00,0.00) facingpos=(0.257,-1.000,-0.000)
+SphereColliderTriggerPipeConnectionInput: pos=(-0.000,-1.000,0.850) fwd=(0.00,-0.00,-1.00) facingpos=(0.000,-1.000,0.350)
+
+==== StructureTankSmallAir ====
+SphereColliderDataConnectionTrigger: pos=(0.757,-1.000,-0.000) fwd=(-1.00,-0.00,0.00) facingpos=(0.257,-1.000,-0.000)
+SphereColliderTriggerPipeConnectionInput: pos=(-0.000,-1.000,0.850) fwd=(0.00,-0.00,-1.00) facingpos=(0.000,-1.000,0.350)
+

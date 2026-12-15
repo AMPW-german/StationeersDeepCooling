@@ -136,3 +136,19 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Stationeers game assemblies copied locally for Unity compilation; do not commit proprietary game binaries.
+/[Aa]ssets/Assemblies/*.dll
+/[Aa]ssets/Assemblies/*.dll.meta
+!/[Aa]ssets/Assemblies/0Harmony.dll
+!/[Aa]ssets/Assemblies/0Harmony.dll.meta
+!/[Aa]ssets/Assemblies/BepInEx.dll
+!/[Aa]ssets/Assemblies/BepInEx.dll.meta
+!/[Aa]ssets/Assemblies/LaunchPadBooster.dll
+!/[Aa]ssets/Assemblies/LaunchPadBooster.dll.meta
+!/[Aa]ssets/Assemblies/Mono.Cecil.dll
+!/[Aa]ssets/Assemblies/Mono.Cecil.dll.meta
+!/[Aa]ssets/Assemblies/MonoMod.RuntimeDetour.dll
+!/[Aa]ssets/Assemblies/MonoMod.RuntimeDetour.dll.meta
+!/[Aa]ssets/Assemblies/MonoMod.Utils.dll
+!/[Aa]ssets/Assemblies/MonoMod.Utils.dll.meta

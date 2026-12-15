@@ -1,0 +1,9 @@
+component: Transform
+component: MonoBehaviour
+  typetree failed: Expected to read 6856 bytes, but only read 32 bytes
+component: MeshFilter
+component: MeshRenderer
+component: BoxCollider
+component: BoxCollider
+component: BoxCollider
+component: BoxCollider

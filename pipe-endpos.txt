@@ -1,0 +1,3 @@
+End1 (0.0000,0.0000,-0.3440) chain=End1<StructurePipeAnalysizer
+End2 (0.0000,0.0000,0.3990) chain=End2<StructurePipeAnalysizer
+End (0.0000,-0.4390,0.0000) chain=End<Wrist<Arm2<Elbow<Arm1<ItemRobotArmItemCollector<ArmRoot<BuildState01<StructureLarreDockCollector
