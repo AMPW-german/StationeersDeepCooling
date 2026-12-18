@@ -1,6 +1,8 @@
 using System;
 using Assets.Scripts;
 using Assets.Scripts.Atmospherics;
+using Assets.Scripts.Inventory;
+using Assets.Scripts.Localization2;
 using Assets.Scripts.Networking;
 using Assets.Scripts.Networks;
 using Assets.Scripts.Objects;
@@ -9,10 +11,11 @@ using Assets.Scripts.Objects.Motherboards;
 using Assets.Scripts.Objects.Pipes;
 using Assets.Scripts.Util;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace StationeersDeepCooling
 {
-    public class DeepCooler : Device
+    public class DeepCooler : Device, ISetable
     {
         private const ushort SyncSettings = 256;
         private const ushort SyncTelemetry = 512;
@@ -79,6 +82,29 @@ namespace StationeersDeepCooling
         public float RequiredHeliumPurity = 0.95f;
         public float ChargeVolumeLitres = 25f;
 
+        [Header("In-world Display")]
+        public GameObject ComputerScreen;
+        public Text TargetTemperatureText;
+        public Text InputTemperatureText;
+        public Text OutputTemperatureText;
+        public MeshRenderer InfoScreenRenderer;
+        public Material InfoScreenDimMaterial;
+        public Material InfoScreenBrightMaterial;
+
+        [Header("On/off Switch")]
+        public Transform SwitchTransform;
+        public MeshRenderer SwitchRenderer;
+        public Material SwitchOffMaterial;
+        public Material SwitchOnMaterial;
+        public Material SwitchOnPoweredMaterial;
+        public Material SwitchErrorMaterial;
+        public Material SwitchErrorEmissiveMaterial;
+
+        [Header("Cooling Fans")]
+        public Transform[] FanTransforms = new Transform[0];
+        public float MaximumFanDegreesPerSecond = 720f;
+        public float FanAccelerationDegreesPerSecond2 = 540f;
+
         private float _targetTemperature = 20f;
         private double _heliumMoles;
         private double _contaminantMoles;
@@ -96,13 +122,23 @@ namespace StationeersDeepCooling
         private float _coldPressureKPa;
         private float _hotPressureKPa;
         private float _coldTotalMoles;
+        private float _fanSpeedDegreesPerSecond;
         private FaultCode _fault = FaultCode.NoColdConnection;
+
+        private static readonly Quaternion SwitchOffRotation = Quaternion.Euler(-13.5f, 0f, 0f);
+        private static readonly Quaternion SwitchOnRotation = Quaternion.Euler(13.5f, 0f, 0f);
 
         private static float TickSeconds => GameManager.GameTickSpeedSeconds;
 
         public double StoredHeatJoules => _storedHeatJoules;
         public double HeliumMoles => _heliumMoles;
         public double ContaminantMoles => _contaminantMoles;
+
+        public double Setting
+        {
+            get => _targetTemperature;
+            set => SetTargetTemperature((float)value);
+        }
 
         protected override float EnergyToHeatRatio => 0f;
 
@@ -253,21 +289,148 @@ namespace StationeersDeepCooling
             _powerReceivedAccumulatorWatts = 0f;
         }
 
+        public override void UpdateEachFrame()
+        {
+            base.UpdateEachFrame();
+            UpdateFans();
+        }
+
+        private void UpdateFans()
+        {
+            float targetSpeed = 0f;
+            if (OnOff && IsOperable && _powerDemandWatts > 0f)
+            {
+                float supplyFraction = Mathf.Clamp01(_powerReceivedLastPowerTick / Mathf.Max(1f, _powerDemandWatts));
+                if (supplyFraction <= 0f && Powered)
+                {
+                    supplyFraction = 1f;
+                }
+                float loadFraction = Mathf.Clamp01(_powerDemandWatts / Mathf.Max(1f, UsedPower));
+                targetSpeed = MaximumFanDegreesPerSecond * supplyFraction * loadFraction;
+            }
+
+            _fanSpeedDegreesPerSecond = Mathf.MoveTowards(
+                _fanSpeedDegreesPerSecond,
+                targetSpeed,
+                FanAccelerationDegreesPerSecond2 * Time.deltaTime);
+            if (_fanSpeedDegreesPerSecond <= 0.001f)
+            {
+                return;
+            }
+
+            float rotationDelta = _fanSpeedDegreesPerSecond * Time.deltaTime;
+            foreach (Transform fanTransform in FanTransforms)
+            {
+                if (fanTransform != null)
+                {
+                    fanTransform.Rotate(0f, 0f, rotationDelta, Space.Self);
+                }
+            }
+        }
+
+        public override void Update100MS(float deltaTime)
+        {
+            base.Update100MS(deltaTime);
+            RefreshInworldUi();
+        }
+
+        public override void OnFinishedLoad()
+        {
+            base.OnFinishedLoad();
+            RefreshInworldUi();
+        }
+
+        protected override void RefreshAnimState(bool skipAnimation = false)
+        {
+            base.RefreshAnimState(skipAnimation);
+            RefreshInworldUi();
+        }
+
+        private void RefreshInworldUi()
+        {
+            Quaternion switchRotation = OnOff ? SwitchOnRotation : SwitchOffRotation;
+            if (SwitchTransform != null && SwitchTransform.localRotation != switchRotation)
+            {
+                SwitchTransform.localRotation = switchRotation;
+            }
+
+            Material switchMaterial;
+            if (Error != 0 && Powered && SwitchErrorMaterial != null && SwitchErrorEmissiveMaterial != null)
+            {
+                switchMaterial = Mathf.PingPong(Time.time * 4f, 1f) < 0.5f ? SwitchErrorMaterial : SwitchErrorEmissiveMaterial;
+            }
+            else if (!OnOff)
+            {
+                switchMaterial = SwitchOffMaterial;
+            }
+            else
+            {
+                switchMaterial = Powered ? SwitchOnPoweredMaterial : SwitchOnMaterial;
+            }
+            SetMaterial(SwitchRenderer, switchMaterial);
+            SetMaterial(InfoScreenRenderer, Powered ? InfoScreenBrightMaterial : InfoScreenDimMaterial);
+
+            bool showScreen = Powered && OnOff;
+            if (ComputerScreen != null && ComputerScreen.activeSelf != showScreen)
+            {
+                ComputerScreen.SetActive(showScreen);
+            }
+            if (!showScreen)
+            {
+                return;
+            }
+            SetText(TargetTemperatureText, "TARGET " + _targetTemperature.ToString("0.0") + " K");
+            SetText(InputTemperatureText, "IN     " + _coldTemperatureKelvin.ToString("0.0") + " K");
+            SetText(OutputTemperatureText, "OUT    " + _hotTemperatureKelvin.ToString("0.0") + " K");
+        }
+
+        private static void SetMaterial(MeshRenderer renderer, Material material)
+        {
+            if (renderer != null && material != null && renderer.sharedMaterial != material)
+            {
+                renderer.sharedMaterial = material;
+            }
+        }
+
+        private static void SetText(Text text, string value)
+        {
+            if (text != null && text.text != value)
+            {
+                text.text = value;
+            }
+        }
+
         public override DelayedActionInstance InteractWith(Interactable interactable, Interaction interaction, bool doAction = true)
         {
             DelayedActionInstance result = base.InteractWith(interactable, interaction, doAction);
             switch (interactable.Action)
             {
                 case InteractableType.Button3:
-                    if (doAction && GameManager.RunSimulation)
-                    {
-                        SetTargetTemperature(_targetTemperature + (interaction.AltKey ? 1f : 10f));
-                    }
-                    return result.Succeed();
                 case InteractableType.Button4:
+                    Labeller labeller = interaction.SourceSlot.Get<Labeller>();
+                    if ((bool)labeller)
+                    {
+                        result.ActionMessage = ActionStrings.Set;
+                        result.AppendStateMessage(GameStrings.DeviceManualInputWindow);
+                        if (!labeller.OnOff)
+                        {
+                            return result.Fail(GameStrings.DeviceNotOn);
+                        }
+                        if (!labeller.IsOperable)
+                        {
+                            return result.Fail(GameStrings.DeviceNoPower);
+                        }
+                        if (!doAction)
+                        {
+                            return result.Succeed();
+                        }
+                        labeller.Set(this);
+                        return result.Succeed();
+                    }
                     if (doAction && GameManager.RunSimulation)
                     {
-                        SetTargetTemperature(_targetTemperature - (interaction.AltKey ? 1f : 10f));
+                        float adjustment = interaction.AltKey ? 1f : 10f;
+                        SetTargetTemperature(_targetTemperature + (interactable.Action == InteractableType.Button3 ? adjustment : -adjustment));
                     }
                     return result.Succeed();
                 default:

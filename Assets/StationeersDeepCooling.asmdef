@@ -18,7 +18,8 @@
     "BepInEx.dll",
     "0Harmony.dll",
     "Brutal.RakNet.dll",
-    "LaunchPadBooster.dll"
+    "LaunchPadBooster.dll",
+    "UnityEngine.UI.dll"
   ],
   "defineConstraints": [],
   "versionDefines": [],

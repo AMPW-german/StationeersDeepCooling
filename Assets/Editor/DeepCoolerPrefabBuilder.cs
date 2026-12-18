@@ -3,6 +3,7 @@ using System.IO;
 using Assets.Scripts.Objects;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 using stationeers.modding.exporter;
 
 namespace StationeersDeepCooling.EditorTools
@@ -12,6 +13,7 @@ namespace StationeersDeepCooling.EditorTools
         private const string RootFolder = "Assets/StationeersDeepCooling";
         private const string PrefabFolder = RootFolder + "/Prefabs";
         private const string MaterialFolder = RootFolder + "/Materials";
+        private const string ModelFolder = RootFolder + "/Models";
 
         private struct MachineSpec
         {
@@ -55,16 +57,11 @@ namespace StationeersDeepCooling.EditorTools
         {
             EnsureFolder(RootFolder, "Prefabs");
             EnsureFolder(RootFolder, "Materials");
+            EnsureFolder(RootFolder, "Models");
 
             Material frame = GetOrCreateMaterial("DC_Frame", new Color(0.12f, 0.14f, 0.16f));
             Material body = GetOrCreateMaterial("DC_Body", new Color(0.48f, 0.54f, 0.58f));
             Material panel = GetOrCreateMaterial("DC_Panel", new Color(0.18f, 0.22f, 0.26f));
-            Material coldGas = GetOrCreateMaterial("DC_ColdGas", new Color(0.05f, 0.65f, 0.95f));
-            Material coldLiquid = GetOrCreateMaterial("DC_ColdLiquid", new Color(0.02f, 0.18f, 0.75f));
-            Material hotGas = GetOrCreateMaterial("DC_HotGas", new Color(0.95f, 0.28f, 0.04f));
-            Material hotLiquid = GetOrCreateMaterial("DC_HotLiquid", new Color(0.65f, 0.04f, 0.02f));
-            Material power = GetOrCreateMaterial("DC_PowerData", new Color(0.95f, 0.75f, 0.05f));
-            Material control = GetOrCreateMaterial("DC_Control", new Color(0.05f, 0.75f, 0.22f));
             Material copper = GetOrCreateMaterial("DC_Copper", new Color(0.65f, 0.28f, 0.10f));
 
             GameObject pulseBlueprint = CreateBlueprint("DeepCoolerPulseTubeBlueprint", 1.0f, 1.25f, 1.0f, body);
@@ -120,8 +117,8 @@ namespace StationeersDeepCooling.EditorTools
                 Industrial = true
             };
 
-            BuildMachine(pulse, pulseBlueprint, frame, body, panel, coldGas, coldLiquid, hotGas, hotLiquid, power, control, copper);
-            BuildMachine(coldBox, coldBoxBlueprint, frame, body, panel, coldGas, coldLiquid, hotGas, hotLiquid, power, control, copper);
+            BuildMachine(pulse, pulseBlueprint, frame, body, panel, copper);
+            BuildMachine(coldBox, coldBoxBlueprint, frame, body, panel, copper);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -163,7 +160,7 @@ namespace StationeersDeepCooling.EditorTools
             }
             finally
             {
-                Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(root);
             }
         }
 
@@ -173,12 +170,6 @@ namespace StationeersDeepCooling.EditorTools
             Material frame,
             Material body,
             Material panel,
-            Material coldGas,
-            Material coldLiquid,
-            Material hotGas,
-            Material hotLiquid,
-            Material power,
-            Material control,
             Material copper)
         {
             GameObject root = new GameObject(spec.PrefabName);
@@ -194,18 +185,19 @@ namespace StationeersDeepCooling.EditorTools
                 GameObject state0;
                 GameObject state1;
                 GameObject state2;
-                CreateStateVisuals(spec, root.transform, frame, body, panel, copper, control, out state0, out state1, out state2);
+                CreateStateVisuals(spec, root.transform, frame, body, panel, copper, out state0, out state1, out state2);
 
-                InteractableColliders interactables = CreateInteractableVisuals(spec, state2.transform, frame, control, power);
+                InteractableColliders interactables = CreateInteractableVisuals(spec, state2.transform);
                 ConfigureSlotsAndInteractables(cooler, interactables);
-                ConfigureConnections(cooler, spec, coldGas, coldLiquid, hotGas, hotLiquid, power);
+                ConfigureConnections(cooler, spec);
                 ConfigureBuildStates(cooler, state0, state1, state2);
+                ConfigureVisualDynamics(cooler, spec, state2.transform);
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabFolder + "/" + spec.PrefabName + ".prefab");
             }
             finally
             {
-                Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(root);
             }
         }
 
@@ -284,7 +276,6 @@ namespace StationeersDeepCooling.EditorTools
             Material body,
             Material panel,
             Material copper,
-            Material control,
             out GameObject state0,
             out GameObject state1,
             out GameObject state2)
@@ -320,44 +311,220 @@ namespace StationeersDeepCooling.EditorTools
                 AddBox(state1.transform, "PipeRack", copper, new Vector3(0f, 0.88f, 0.3f), new Vector3(0.68f, 0.1f, 0.1f));
             }
 
-            AddBox(state2.transform, "BasePlate", frame, new Vector3(0f, 0.04f, 0f), new Vector3(w * 0.95f, 0.08f, d * 0.95f));
-            if (spec.Industrial)
+            AddCompletedModel(spec, state2.transform);
+        }
+
+        private static void ConfigureVisualDynamics(DeepCooler cooler, MachineSpec spec, Transform stateParent)
+        {
+            string prefix = spec.Industrial ? "CB" : "PT";
+            Transform model = stateParent.Find(spec.PrefabName + "_Model");
+            if (model == null)
             {
-                AddBox(state2.transform, "CompressorSkidA", panel, new Vector3(-0.52f, 0.42f, 0.32f), new Vector3(0.66f, 0.68f, 0.78f));
-                AddBox(state2.transform, "CompressorSkidB", panel, new Vector3(0.52f, 0.38f, 0.34f), new Vector3(0.58f, 0.6f, 0.7f));
-                AddBox(state2.transform, "ColdBox", body, new Vector3(0f, 0.85f, -0.35f), new Vector3(0.88f, 1.35f, 0.72f));
-                AddCylinder(state2.transform, "HeliumBufferA", body, new Vector3(-0.65f, 0.82f, -0.45f), 0.36f, 1.3f);
-                AddCylinder(state2.transform, "HeliumBufferB", body, new Vector3(0.65f, 0.82f, -0.45f), 0.36f, 1.3f);
-                AddBox(state2.transform, "RearPipeManifold", copper, new Vector3(0f, 1.26f, 0.72f), new Vector3(1.55f, 0.14f, 0.14f));
-                AddBox(state2.transform, "ControlCabinet", control, new Vector3(-0.62f, 0.68f, -0.84f), new Vector3(0.42f, 0.95f, 0.12f));
-                AddBox(state2.transform, "HeatExchangerFins", copper, new Vector3(0.48f, 1.12f, -0.22f), new Vector3(0.45f, 0.48f, 0.18f));
+                Debug.LogError("Missing completed model while configuring visual dynamics for " + spec.PrefabName);
+                return;
+            }
+
+            Transform lever = FindChildByName(model, prefix + "_StockSwitchLever");
+            if (lever != null)
+            {
+                ConfigureSwitch(cooler, stateParent, lever);
             }
             else
             {
-                AddBox(state2.transform, "CompressorCabinet", panel, new Vector3(-0.15f, 0.48f, 0.08f), new Vector3(0.55f, 0.78f, 0.62f));
-                AddCylinder(state2.transform, "ColdHead", body, new Vector3(0.22f, 0.72f, -0.1f), 0.28f, 1.05f);
-                AddCylinder(state2.transform, "PulseTube", copper, new Vector3(0.22f, 1.18f, -0.1f), 0.12f, 0.62f);
-                AddBox(state2.transform, "TopPipeManifold", copper, new Vector3(0f, 0.96f, 0.3f), new Vector3(0.7f, 0.1f, 0.1f));
-                AddBox(state2.transform, "ControlPanel", control, new Vector3(-0.15f, 0.62f, -0.43f), new Vector3(0.46f, 0.5f, 0.08f));
+                Debug.LogError("Missing switch lever visual for " + spec.PrefabName);
             }
+
+            Transform screen = FindChildByName(model, prefix + "_StockGreenScreen");
+            if (screen != null)
+            {
+                ConfigureInfoScreen(cooler, screen);
+                CreateComputerScreen(cooler, stateParent, screen);
+            }
+            else
+            {
+                Debug.LogError("Missing info screen visual for " + spec.PrefabName);
+            }
+
+            ConfigureFans(cooler, spec, stateParent, model);
         }
 
-        private static InteractableColliders CreateInteractableVisuals(MachineSpec spec, Transform parent, Material frame, Material control, Material power)
+        private static Transform FindChildByName(Transform parent, string name)
+        {
+            foreach (Transform child in parent)
+            {
+                if (child.name == name)
+                {
+                    return child;
+                }
+                Transform found = FindChildByName(child, name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        private static void ConfigureFans(DeepCooler cooler, MachineSpec spec, Transform stateParent, Transform model)
+        {
+            string[] fanNames = spec.Industrial
+                ? new[] { "CB_StockFanL", "CB_StockFanR" }
+                : new[] { "PT_StockCoolingFan" };
+            List<Transform> fanPivots = new List<Transform>();
+            foreach (string fanName in fanNames)
+            {
+                Transform fan = FindChildByName(model, fanName);
+                if (fan == null)
+                {
+                    Debug.LogError("Missing fan visual " + fanName + " for " + spec.PrefabName);
+                    continue;
+                }
+
+                MeshRenderer fanRenderer = fan.GetComponent<MeshRenderer>();
+                GameObject pivotObject = new GameObject(fanName + "Pivot");
+                pivotObject.transform.SetParent(stateParent, false);
+                Vector3 center = fanRenderer != null ? fanRenderer.bounds.center : fan.position;
+                pivotObject.transform.SetPositionAndRotation(center, Quaternion.identity);
+                fan.SetParent(pivotObject.transform, true);
+                fanPivots.Add(pivotObject.transform);
+            }
+            cooler.FanTransforms = fanPivots.ToArray();
+        }
+
+        private static void ConfigureSwitch(DeepCooler cooler, Transform parent, Transform leverVisual)
+        {
+            Quaternion offRotation = Quaternion.Euler(-13.5f, 0f, 0f);
+            GameObject switchObject = new GameObject("SwitchOnOff");
+            switchObject.transform.SetParent(parent, false);
+            switchObject.transform.SetPositionAndRotation(
+                leverVisual.position,
+                leverVisual.rotation * Quaternion.Inverse(offRotation));
+
+            leverVisual.SetParent(switchObject.transform, true);
+            leverVisual.localPosition = Vector3.zero;
+            leverVisual.localRotation = offRotation;
+            leverVisual.name = "Switch";
+
+            cooler.SwitchTransform = leverVisual;
+            cooler.SwitchRenderer = leverVisual.GetComponent<MeshRenderer>();
+            cooler.SwitchOffMaterial = GetOrCreateMaterial("DC_SwitchOffRed", new Color(0.62f, 0.025f, 0.018f));
+            cooler.SwitchOnMaterial = GetOrCreateMaterial("DC_SwitchOnGreen", new Color(0.025f, 0.34f, 0.045f));
+            cooler.SwitchOnPoweredMaterial = GetOrCreateEmissiveMaterial("DC_SwitchOnGreenEmissive", new Color(0.025f, 0.34f, 0.045f), new Color(0.0f, 1.2f, 0.08f));
+            cooler.SwitchErrorMaterial = GetOrCreateMaterial("DC_SwitchErrorOrange", new Color(0.8f, 0.28f, 0.01f));
+            cooler.SwitchErrorEmissiveMaterial = GetOrCreateEmissiveMaterial("DC_SwitchErrorOrangeEmissive", new Color(0.8f, 0.28f, 0.01f), new Color(1.4f, 0.7f, 0.0f));
+            cooler.SwitchRenderer.sharedMaterial = cooler.SwitchOffMaterial;
+        }
+
+        private static void ConfigureInfoScreen(DeepCooler cooler, Transform screenVisual)
+        {
+            cooler.InfoScreenRenderer = screenVisual.GetComponent<MeshRenderer>();
+            cooler.InfoScreenDimMaterial = GetOrCreateEmissiveMaterial("DC_InfoScreenDimGreen", new Color(0.002f, 0.025f, 0.005f), new Color(0.0f, 0.08f, 0.015f));
+            cooler.InfoScreenBrightMaterial = GetOrCreateEmissiveMaterial("DC_InfoScreenBrightGreen", new Color(0.0f, 0.15f, 0.03f), new Color(0.0f, 0.75f, 0.15f));
+            cooler.InfoScreenRenderer.sharedMaterial = cooler.InfoScreenDimMaterial;
+        }
+
+        private static void CreateComputerScreen(DeepCooler cooler, Transform parent, Transform screenVisual)
+        {
+            GameObject screen = new GameObject("ComputerScreen", typeof(RectTransform), typeof(Canvas));
+            screen.transform.SetParent(parent, false);
+            RectTransform screenRect = (RectTransform)screen.transform;
+            Vector3 localPosition = parent.InverseTransformPoint(screenVisual.GetComponent<MeshRenderer>().bounds.center);
+            localPosition.z -= 0.003f;
+            screenRect.localPosition = localPosition;
+            screenRect.localRotation = Quaternion.identity;
+            screenRect.localScale = Vector3.one * 0.00081f;
+            screenRect.sizeDelta = new Vector2(320f, 170f);
+            Canvas canvas = screen.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            cooler.TargetTemperatureText = CreateScreenText(screenRect, "TargetTemperatureText", 44f, 30, "TARGET -- K");
+            cooler.InputTemperatureText = CreateScreenText(screenRect, "InputTemperatureText", 0f, 21, "IN -- K");
+            cooler.OutputTemperatureText = CreateScreenText(screenRect, "OutputTemperatureText", -42f, 21, "OUT -- K");
+            cooler.ComputerScreen = screen;
+            screen.SetActive(false);
+        }
+
+        private static Text CreateScreenText(RectTransform parent, string name, float y, int fontSize, string initialText)
+        {
+            GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            textObject.transform.SetParent(parent, false);
+            RectTransform rect = (RectTransform)textObject.transform;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, y);
+            rect.sizeDelta = new Vector2(292f, 42f);
+
+            Text text = textObject.GetComponent<Text>();
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null)
+            {
+                font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            }
+            text.font = font;
+            text.text = initialText;
+            text.fontSize = fontSize;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(0.18f, 1f, 0.24f);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            return text;
+        }
+
+        private static Material GetOrCreateEmissiveMaterial(string name, Color color, Color emission)
+        {
+            Material material = GetOrCreateMaterial(name, color);
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", emission);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static GameObject AddCompletedModel(MachineSpec spec, Transform parent)
+        {
+            string path = ModelFolder + "/" + spec.PrefabName + ".fbx";
+            GameObject modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (modelAsset == null)
+            {
+                Debug.LogError("Missing deep cooler model: " + path);
+                return null;
+            }
+
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset);
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.name = spec.PrefabName + "_Model";
+            model.transform.SetParent(parent, false);
+            model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
+            foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                // Connector meshes must not inflate the device Bounds: CachePrefabBounds() encapsulates
+                // every child renderer at prefab load, and the occupancy bounds derive from that.
+                if (renderer.name.Contains("StockConnector"))
+                {
+                    renderer.gameObject.tag = "ExcludeFromBounds";
+                }
+            }
+            return model;
+        }
+
+        private static InteractableColliders CreateInteractableVisuals(MachineSpec spec, Transform parent)
         {
             InteractableColliders result = new InteractableColliders();
             float frontZ = -spec.Depth * 0.5f - 0.035f;
-            float panelX = spec.Industrial ? -0.62f : -0.15f;
-            float panelY = spec.Industrial ? 0.68f : 0.62f;
-            float panelFaceZ = spec.Industrial ? -0.90f : -0.47f;
-            float buttonZ = panelFaceZ - 0.022f;
+            float switchX = spec.Industrial ? -0.795f : -0.302f;
+            float switchY = spec.Industrial ? 0.910f : 0.698f;
+            float switchZ = spec.Industrial ? -1.055f : -0.430f;
+            float buttonX = spec.Industrial ? -0.510f : -0.023f;
+            float upY = spec.Industrial ? 0.956f : 0.733f;
+            float downY = spec.Industrial ? 0.852f : 0.655f;
+            float buttonZ = spec.Industrial ? -1.050f : -0.420f;
+            Vector3 switchSize = spec.Industrial ? new Vector3(0.11f, 0.14f, 0.08f) : new Vector3(0.12f, 0.15f, 0.12f);
+            Vector3 buttonSize = spec.Industrial ? new Vector3(0.058f, 0.058f, 0.06f) : new Vector3(0.072f, 0.072f, 0.10f);
 
-            GameObject lever = CreateVisualPrimitive(PrimitiveType.Cube, parent, "OnOffLever", power, true);
-            lever.transform.localPosition = new Vector3(panelX - 0.15f, panelY, panelFaceZ - 0.025f);
-            lever.transform.localScale = new Vector3(0.06f, 0.32f, 0.05f);
-            result.OnOff = lever.GetComponent<Collider>();
-
-            result.TargetUp = CreateButton(parent, "TargetUpButton", control, new Vector3(panelX + 0.11f, panelY + 0.06f, buttonZ));
-            result.TargetDown = CreateButton(parent, "TargetDownButton", control, new Vector3(panelX + 0.11f, panelY - 0.06f, buttonZ));
+            result.OnOff = CreateInteractionCollider(parent, "OnOffLever",
+                new Vector3(switchX, switchY, switchZ), switchSize);
+            result.TargetUp = CreateButton(parent, "TargetUpButton", new Vector3(buttonX, upY, buttonZ), buttonSize);
+            result.TargetDown = CreateButton(parent, "TargetDownButton", new Vector3(buttonX, downY, buttonZ), buttonSize);
 
             GameObject slotObject = new GameObject("GasCanisterSlot");
             slotObject.transform.SetParent(parent, false);
@@ -368,18 +535,23 @@ namespace StationeersDeepCooling.EditorTools
             slotCollider.size = new Vector3(0.34f, 0.48f, 0.34f);
             result.GasCanisterSlot = slotCollider;
             result.GasCanisterLocation = slotObject.transform;
-
-            AddBox(parent, "CanisterCradleBase", frame, new Vector3(slotX, 0.12f, frontZ - 0.08f), new Vector3(0.42f, 0.08f, 0.42f));
-            AddBox(parent, "CanisterCradleBack", frame, new Vector3(slotX, 0.36f, frontZ + 0.08f), new Vector3(0.42f, 0.48f, 0.06f));
             return result;
         }
 
-        private static Collider CreateButton(Transform parent, string name, Material material, Vector3 position)
+        private static BoxCollider CreateInteractionCollider(Transform parent, string name, Vector3 position, Vector3 size)
         {
-            GameObject button = CreateVisualPrimitive(PrimitiveType.Cube, parent, name, material, true);
-            button.transform.localPosition = position;
-            button.transform.localScale = new Vector3(0.09f, 0.07f, 0.045f);
-            return button.GetComponent<Collider>();
+            GameObject interactionObject = new GameObject(name);
+            interactionObject.transform.SetParent(parent, false);
+            interactionObject.transform.localPosition = position;
+            BoxCollider collider = interactionObject.AddComponent<BoxCollider>();
+            collider.center = Vector3.zero;
+            collider.size = size;
+            return collider;
+        }
+
+        private static Collider CreateButton(Transform parent, string name, Vector3 position, Vector3 size)
+        {
+            return CreateInteractionCollider(parent, name, position, size);
         }
 
         private static void ConfigureSlotsAndInteractables(DeepCooler cooler, InteractableColliders colliders)
@@ -434,12 +606,7 @@ namespace StationeersDeepCooling.EditorTools
 
         private static void ConfigureConnections(
             DeepCooler cooler,
-            MachineSpec spec,
-            Material coldGas,
-            Material coldLiquid,
-            Material hotGas,
-            Material hotLiquid,
-            Material power)
+            MachineSpec spec)
         {
             // Connector positions use exact small-grid cell centers. The device pivot snaps exactly
             // onto the small grid (verified in scan logs: positions are exact multiples of 0.5), so
@@ -451,11 +618,11 @@ namespace StationeersDeepCooling.EditorTools
             float z = spec.Depth * 0.5f + 0.5f;
             float pipeSpread = 0.5f;
 
-            Transform coldGasTransform = CreateConnector(cooler.transform, "ColdGas", new Vector3(x, 0f, -pipeSpread), 270f, coldGas);
-            Transform coldLiquidTransform = CreateConnector(cooler.transform, "ColdLiquid", new Vector3(x, 0f, pipeSpread), 270f, coldLiquid);
-            Transform hotGasTransform = CreateConnector(cooler.transform, "HotGas", new Vector3(-x, 0f, -pipeSpread), 90f, hotGas);
-            Transform hotLiquidTransform = CreateConnector(cooler.transform, "HotLiquid", new Vector3(-x, 0f, pipeSpread), 90f, hotLiquid);
-            Transform powerTransform = CreateConnector(cooler.transform, "PowerData", new Vector3(0f, 0f, -z), 0f, power);
+            Transform coldGasTransform = CreateConnector(cooler.transform, "ColdGas", new Vector3(x, 0f, -pipeSpread), 270f);
+            Transform coldLiquidTransform = CreateConnector(cooler.transform, "ColdLiquid", new Vector3(x, 0f, pipeSpread), 270f);
+            Transform hotGasTransform = CreateConnector(cooler.transform, "HotGas", new Vector3(-x, 0f, -pipeSpread), 90f);
+            Transform hotLiquidTransform = CreateConnector(cooler.transform, "HotLiquid", new Vector3(-x, 0f, pipeSpread), 90f);
+            Transform powerTransform = CreateConnector(cooler.transform, "PowerData", new Vector3(0f, 0f, -z), 0f);
 
             cooler.ColdGasConnection = MakeConnection(cooler, NetworkType.Pipe, ConnectionRole.None, coldGasTransform);
             cooler.ColdLiquidConnection = MakeConnection(cooler, NetworkType.PipeLiquid, ConnectionRole.None, coldLiquidTransform);
@@ -470,7 +637,7 @@ namespace StationeersDeepCooling.EditorTools
             cooler.OpenEnds.Add(powerConnection);
         }
 
-        private static Transform CreateConnector(Transform parent, string name, Vector3 position, float rotationY, Material material)
+        private static Transform CreateConnector(Transform parent, string name, Vector3 position, float rotationY)
         {
             GameObject connector = new GameObject(name);
             connector.transform.SetParent(parent, false);
@@ -479,17 +646,6 @@ namespace StationeersDeepCooling.EditorTools
             SphereCollider collider = connector.AddComponent<SphereCollider>();
             collider.radius = 0.14f;
             collider.isTrigger = true;
-
-            GameObject visual = CreateVisualPrimitive(PrimitiveType.Cube, connector.transform, name + "Visual", material, false);
-            // The visual must not inflate the device Bounds: CachePrefabBounds() encapsulates every
-            // child renderer at prefab load, and the occupancy bounds derive from that. Connector
-            // visuals outside the machine body would otherwise extend the blocked small cells into
-            // the exact cells where pipes need to be placed. Vanilla uses ExcludeFromBounds for this.
-            visual.tag = "ExcludeFromBounds";
-            // Stretch the visual inward (local +z faces the machine) so it visibly connects the
-            // machine body to the pipe column instead of floating outside the housing.
-            visual.transform.localPosition = new Vector3(0f, 0.03f, 0.1f);
-            visual.transform.localScale = new Vector3(0.2f, 0.16f, 0.6f);
             return connector.transform;
         }
 
@@ -562,7 +718,7 @@ namespace StationeersDeepCooling.EditorTools
                 Collider collider = primitive.GetComponent<Collider>();
                 if (collider != null)
                 {
-                    Object.DestroyImmediate(collider);
+                    UnityEngine.Object.DestroyImmediate(collider);
                 }
             }
             MeshRenderer renderer = primitive.GetComponent<MeshRenderer>();
